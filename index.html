@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="tl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>pinakacute sa lahat</title>
+<style>
+:root{--bg:#fff0f6;--card:#fff;--ink:#3b1d2e;--pink:#ff5fa2;--bot:#ffe0ee;--no:#e9dde3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1e1019;--card:#2a1824;--ink:#ffe6f1;--bot:#3d2234;--no:#4a3342}}
+:root[data-theme="dark"]{--bg:#1e1019;--card:#2a1824;--ink:#ffe6f1;--bot:#3d2234;--no:#4a3342}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column}
+header{padding:14px 16px;font-weight:700;background:var(--card);border-bottom:1px solid var(--bot)}
+#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.b{max-width:80%;padding:10px 14px;border-radius:18px;line-height:1.35;animation:pop .2s ease-out}
+.bot{background:var(--bot);align-self:flex-start;border-bottom-left-radius:4px}
+.me{background:var(--pink);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+#choices{position:relative;height:170px;margin:0 14px 14px;overflow:hidden}
+#choices.name{height:auto;display:flex;gap:8px;align-items:center;padding-bottom:6px}
+button,input{font:inherit;border-radius:999px;border:0;padding:12px 20px}
+input{flex:1;background:var(--card);color:var(--ink);border:2px solid var(--bot);min-width:0}
+.yes{background:var(--pink);color:#fff;font-weight:700}
+.no{background:var(--no);color:var(--ink)}
+#choices button.yes,#choices button.no{position:absolute;touch-action:none;transition:left .25s,top .25s,transform .2s,opacity .3s}
+#choices.name button{position:static}
+.c{position:fixed;top:-2rem;font-size:1.6rem;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>pinakacute sa lahat</header>
+  <div id="chat"></div>
+  <div id="choices"></div>
+</div>
+<script>
+// ✏️ EDIT HERE: change the questions, button labels, and mode (run / shrink / swap)
+const NAME_Q = "helloo, sino ka??";
+const INTRO = ["ahh, {name}.. ikaw pala yan"];
+const STEPS = [
+  {q:"aq to c bea..", yes:"hello", no:"anong pake ko", mode:"shrink"},
+  {say:["may favor sana ako.."], q:"pwede ba?", yes:"pwede", no:"bawal", mode:"run", labels:["bawal","bawal nga","subukan mo","ayaw patinag","wag nga ditoo","pumindot bading","di mo ko mahuhuli"]},
+  {q:"sure ka ba?", yes:"oo naman", no:"ayaw ko", mode:"shrink"},
+  {say:["wala pa kasi akong accounting"], q:"pasend pls if may gawa na u 🥺", yes:"sure", no:"ayaw ko nga", mode:"swap"},
+  {say:["YAYY THANK U"], q:"I LOVE YOU SO MUCH", yes:"i love you too", no:"pakyu", mode:"run", labels:["pakyu","pakyu talaga??","ay ayaw","ayaw patinag","wag nga ditoo","pumindot bading","i love you too nalang"]}
+];
+const END = [];
+const RUN_LABELS = ["Hindi","Sure ka?","Subukan mo","Ay sayang","Di mo ko mahuhuli","Sumuko ka na"];
+
+const chat = document.getElementById('chat'), ch = document.getElementById('choices');
+let name = '';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fill = t => t.replace(/\{name\}/g, name || 'bes');
+
+function bubble(t, who){
+  const d = document.createElement('div');
+  d.className = 'b ' + who; d.textContent = t;
+  chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+async function botSay(lines){
+  for (const l of lines){
+    const d = bubble('…','bot'); await sleep(650);
+    d.textContent = fill(l); chat.scrollTop = chat.scrollHeight; await sleep(250);
+  }
+}
+function mk(cls, label){
+  const b = document.createElement('button');
+  b.className = cls; b.textContent = label; return b;
+}
+function layout(y, n){
+  const cw = ch.clientWidth, yw = y.offsetWidth, nw = n.offsetWidth;
+  if (yw + nw + 14 <= cw){
+    const l = (cw - yw - nw - 14) / 2;
+    y.style.left = l + 'px'; y.style.top = '60px';
+    n.style.left = (l + yw + 14) + 'px'; n.style.top = '60px';
+  } else {
+    y.style.left = (cw - yw)/2 + 'px'; y.style.top = '20px';
+    n.style.left = (cw - nw)/2 + 'px'; n.style.top = '100px';
+  }
+}
+function overlap(a, b){
+  return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+}
+function moveRandom(n, y){
+  const cw = ch.clientWidth, chh = ch.clientHeight, nw = n.offsetWidth, nh = n.offsetHeight;
+  const yr = y.getBoundingClientRect(), cr = ch.getBoundingClientRect();
+  for (let i = 0; i < 15; i++){
+    const l = Math.random() * Math.max(0, cw - nw), t = Math.random() * Math.max(0, chh - nh);
+    const r = {left:cr.left+l-8, right:cr.left+l+nw+8, top:cr.top+t-8, bottom:cr.top+t+nh+8};
+    if (!overlap(r, yr) || i === 14){ n.style.left = l + 'px'; n.style.top = t + 'px'; break; }
+  }
+}
+async function show(i){
+  const s = STEPS[i];
+  ch.innerHTML = ''; ch.className = '';
+  await botSay([...(s.say || []), s.q]);
+  ask(i);
+}
+function ask(i){
+  const s = STEPS[i];
+  const y = mk('yes', s.yes), n = mk('no', s.no);
+  ch.append(y, n); layout(y, n);
+  let ys = 1, ns = 1, taps = 0;
+  y.onclick = async () => {
+    ch.innerHTML = ''; bubble(s.yes, 'me'); await sleep(300);
+    if (i + 1 < STEPS.length) show(i + 1); else finish();
+  };
+  n.onclick = e => e.preventDefault();
+  const dodge = e => {
+    e.preventDefault(); taps++;
+    if (s.mode === 'run'){
+      const L = s.labels || RUN_LABELS; n.textContent = L[taps % L.length];
+      moveRandom(n, y);
+    } else if (s.mode === 'shrink'){
+      ns *= 0.6; n.style.transform = 'scale(' + ns + ')';
+      ys = Math.min(1.5, ys + 0.12); y.style.transform = 'scale(' + ys + ')';
+      if (ns < 0.12){ n.style.opacity = 0; n.style.pointerEvents = 'none'; }
+    } else {
+      const l = y.style.left, t = y.style.top;
+      y.style.left = n.style.left; y.style.top = n.style.top;
+      n.style.left = l; n.style.top = t;
+    }
+  };
+  n.addEventListener('pointerdown', dodge);
+  if (s.mode === 'run') n.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') dodge(e); });
+}
+async function finish(){
+  await botSay(END);
+  for (let k = 0; k < 40; k++){
+    const c = document.createElement('span');
+    c.className = 'c'; c.textContent = ['🎉','💖','✨','🌸'][k % 4];
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.animationDuration = (2 + Math.random() * 2.5) + 's';
+    c.style.animationDelay = Math.random() + 's';
+    document.body.appendChild(c); setTimeout(() => c.remove(), 6000);
+  }
+  ch.className = 'name'; ch.innerHTML = '';
+}
+async function start(){
+  chat.innerHTML = ''; ch.innerHTML = ''; ch.className = '';
+  await botSay([NAME_Q]);
+  ch.className = 'name';
+  const inp = document.createElement('input'); inp.placeholder = 'Pangalan mo';
+  const go = mk('yes', 'Send'); ch.append(inp, go);
+  const send = async () => {
+    name = inp.value.trim() || 'bes'; ch.innerHTML = ''; bubble(name, 'me');
+    await sleep(300); await botSay(INTRO); show(0);
+  };
+  go.onclick = send; inp.onkeydown = e => { if (e.key === 'Enter') send(); };
+}
+start();
+</script>
+</body>
+</html>
